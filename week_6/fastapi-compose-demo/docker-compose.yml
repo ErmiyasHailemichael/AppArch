@@ -1,0 +1,26 @@
+services:
+  web:
+    build: .
+    image: fastapi-demo:1.0
+    env_file: .env
+    # No fixed host port: a fixed port can't be shared by 3 replicas.
+    # Compose assigns replicas a port from this range.
+    ports:
+      - "8000-8010:8000"
+    restart: always
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+    healthcheck:
+      # python:slim has no curl, so use Python's stdlib for the probe
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz').status == 200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
