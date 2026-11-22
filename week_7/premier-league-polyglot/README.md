@@ -112,9 +112,17 @@ Also give me docker-compose for both databases, seed data, and tests, including 
 List any assumptions you made.
 ```
 
-**What the AI got right:** _[fill in after your own audit]_
+**What the AI got right:**
+- Normalized Postgres schema (clubs, players, matches, goals) with foreign keys, named CHECK constraints, and indexes on every FK.
+- Match score is derived from goals rather than stored, so it cannot drift out of sync.
+- All SQL uses parameterized queries.
+- MongoDB match documents embed their goals, with a `$jsonSchema` validator and an atomic `$push` for adding goals.
+- Constraint failures return clear 400 responses that name the constraint.
+- All 14 original tests passed against real Postgres and MongoDB.
 
-**Errors, omissions and anti-patterns I found and patched by hand:** _[fill in after your own audit]_
+**Errors, omissions and anti-patterns I found and patched by hand:**
+- **Player-in-match gap:** the schema allowed a goal for a player whose club was not playing in that match (I inserted Salah into a match without Liverpool and it succeeded). I added `sql/03_goal_player_rule.sql`, a trigger that rejects it, and `tests/test_sql_goal_rule.py`. After the fix the same insert is rejected and all 15 tests pass.
+- **Known limitations, documented but not fixed:** separate ID schemes per engine, duplicated club names in Mongo, a new DB connection per request, and no database authentication.
 
 **Known limitations and assumptions in the delivered design:**
 - Internal ids differ by engine: SQL uses `BIGINT GENERATED ALWAYS AS IDENTITY`, Mongo uses `ObjectId`. Neither is shared across engines.
