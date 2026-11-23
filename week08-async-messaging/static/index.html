@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Queue Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1b2430; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  input { padding: .5rem; font-size: 1rem; }
+  button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #ddd; font-size: .95rem; }
+  .badge { padding: .15rem .6rem; border-radius: 999px; font-weight: 600; }
+  .queued { background: #fff3cd; }
+  .processing { background: #cfe2ff; }
+  .completed { background: #d1e7dd; }
+  .failed { background: #f8d7da; }
+  #msg { min-height: 1.4rem; color: #555; }
+</style>
+</head>
+<body>
+<h1>Order Queue Demo</h1>
+<form id="form">
+  <input name="customer_name" placeholder="Customer" value="Ermi" required>
+  <input name="item" placeholder="Item" value="Notebook" required>
+  <input name="quantity" type="number" min="1" max="100" value="1" required>
+  <button type="submit">Place order</button>
+  <button type="button" id="burst">Send 5 orders</button>
+</form>
+<p id="msg"></p>
+<table>
+  <thead><tr><th>Job ID</th><th>Item</th><th>Status</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const rows = document.getElementById("rows");
+const msg = document.getElementById("msg");
+const jobs = new Map();
+
+function render() {
+  rows.innerHTML = "";
+  for (const [id, job] of [...jobs].reverse()) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${id.slice(0, 8)}…</td><td>${job.item}</td>` +
+      `<td><span class="badge ${job.status}">${job.status}</span></td>`;
+    rows.appendChild(tr);
+  }
+}
+
+async function submitOrder(data) {
+  const started = performance.now();
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const ms = Math.round(performance.now() - started);
+  if (!res.ok) { msg.textContent = `Error ${res.status}`; return; }
+  const body = await res.json();
+  msg.textContent = `HTTP ${res.status} Accepted in ${ms} ms, job ${body.job_id}`;
+  jobs.set(body.job_id, { item: data.item, status: body.status });
+  render();
+}
+
+document.getElementById("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  submitOrder({
+    customer_name: f.get("customer_name"),
+    item: f.get("item"),
+    quantity: Number(f.get("quantity")),
+  });
+});
+
+document.getElementById("burst").addEventListener("click", () => {
+  for (let i = 1; i <= 5; i++) {
+    submitOrder({ customer_name: "Burst", item: `Item ${i}`, quantity: i });
+  }
+});
+
+// Poll every job that is not finished yet.
+setInterval(async () => {
+  for (const [id, job] of jobs) {
+    if (job.status === "completed" || job.status === "failed") continue;
+    try {
+      const res = await fetch(`/api/orders/${id}`);
+      if (res.ok) job.status = (await res.json()).status;
+    } catch (_) { /* API down: try again next tick */ }
+  }
+  render();
+}, 1000);
+</script>
+</body>
+</html>
