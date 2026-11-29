@@ -1,4 +1,4 @@
-# Week 07: Caching and Auto-Scaling
+# Week 09: Caching and Auto-Scaling
 
 FastAPI + Redis (Cache-Aside) on Minikube with a Horizontal Pod Autoscaler.
 
