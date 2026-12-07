@@ -50,6 +50,8 @@ app = FastAPI(title="Observability Lab")
 
 @app.middleware("http")
 async def observe(request: Request, call_next):
+    if request.url.path == "/metrics":  # do not log or count Prometheus scrapes
+        return await call_next(request)
     correlation_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
     start = time.perf_counter()
     IN_PROGRESS.inc()
