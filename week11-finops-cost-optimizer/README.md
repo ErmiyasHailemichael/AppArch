@@ -1,4 +1,4 @@
-# Week 09: FinOps Cost Calculator
+# Week 11: FinOps Cost Calculator
 
 A browser calculator that models the monthly AWS cost of a multi-tier web app and shows the effect of six optimizations.
 
@@ -104,6 +104,8 @@ Give me:
 
 - [x] Automated: 10 tests pass (baseline total, line-item sum, compounded discount, edge inputs).
 - [x] Automated browser run: no console messages; no horizontal overflow at 1920 px and 390 px; reset returns to baseline.
-- [ ] Manual: toggles update totals live.
-- [ ] Manual: DevTools mobile view.
-- [ ] Manual: DevTools Console and Network tabs on the deployed URL.
+- [x] Manual: toggles update totals live.
+- [x] Manual: DevTools mobile view.
+- [x] Manual: DevTools Console and Network tabs on the deployed URL.
+
+**Live demo:** https://apparch-week11-finops-cost-optimize.vercel.app/
