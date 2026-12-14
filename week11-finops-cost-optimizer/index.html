@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinOps Cost Calculator</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f6f7f9;color:#14213d}
+main{max-width:1100px;margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:16px}
+.box{background:#fff;border-radius:10px;padding:16px;min-width:0}
+label{display:block;margin:10px 0}input[type=number]{width:100%;padding:8px;font-size:16px}
+button{padding:9px 14px;font-size:15px;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stats b{display:block;font-size:24px;overflow-wrap:anywhere}
+.row{margin:10px 0;font-size:14px}.bar{height:10px;border-radius:5px;margin-top:3px}
+.before{background:#8a94a8}.after{background:#1f7a8c}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;border-bottom:1px solid #e3e6ec;text-align:right;overflow-wrap:anywhere}
+td:first-child,th:first-child{text-align:left}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>FinOps Cost Calculator</h1>
+<p>Monthly AWS estimate (us-east-1) for a multi-tier web app. Estimates only.</p>
+<div class="stats">
+<div class="box">Baseline<b id="base"></b></div><div class="box">Optimized<b id="opt"></b></div>
+<div class="box">Savings<b id="save"></b></div><div class="box">Saved<b id="pct"></b></div>
+</div>
+<div class="grid">
+<form class="box" id="form">
+<h2>Workload</h2>
+<label>Daily active users<input type="number" id="dau" min="0" max="10000000" value="50000"></label>
+<label>S3 storage (TB)<input type="number" id="s3TB" min="0" max="10000" value="5"></label>
+<label>NAT traffic going to S3 (%)<input type="number" id="s3NatShare" min="0" max="100" value="67"></label>
+<h2>Optimizations</h2>
+<label><input type="checkbox" id="rightsize"> Right-size to t3.large</label>
+<label><input type="checkbox" id="savingsPlan"> 1-year Savings Plan</label>
+<label><input type="checkbox" id="cache"> Add Redis, smaller database</label>
+<label><input type="checkbox" id="cdn"> CloudFront CDN</label>
+<label><input type="checkbox" id="endpoint"> S3 gateway VPC endpoint</label>
+<label><input type="checkbox" id="lifecycle"> S3 lifecycle tiering</label>
+<button type="reset">Reset to baseline</button>
+</form>
+<div>
+<div class="box"><p id="unit"></p><h2>Before and after</h2><div id="chart"></div></div>
+<div class="box" style="margin-top:16px"><h2>Line items</h2><table><thead><tr><th>Item</th><th>Baseline</th><th>Optimized</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</div>
+</main>
+<script src="calc.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const usd = (n, d = 2) => n.toLocaleString('en-US', {style:'currency', currency:'USD', maximumFractionDigits:d, minimumFractionDigits:d});
+function render() {
+  const input = { dau: $('dau').value, s3TB: $('s3TB').value, s3NatShare: $('s3NatShare').value };
+  const levers = Object.fromEntries(['rightsize','savingsPlan','cache','cdn','endpoint','lifecycle'].map(k => [k, $(k).checked]));
+  const a = calculate(input), b = calculate(input, levers);
+  const round = n => Math.round(n * 100) / 100;
+  const saved = round(a.total) - round(b.total);
+  $('base').textContent = usd(a.total);
+  $('opt').textContent = usd(b.total);
+  $('save').textContent = usd(saved);
+  $('pct').textContent = (a.total ? saved / a.total * 100 : 0).toFixed(1) + '%';
+  const unit = r => r.perUser === null ? 'n/a (no users)' : usd(r.perUser, 4) + ' per daily user, ' + usd(r.per10k, 4) + ' per 10,000 requests';
+  $('unit').textContent = 'Unit cost: ' + unit(a) + ' → ' + unit(b) + '. VMs: ' + a.vms;
+  const max = Math.max(...Object.values(a.lines), ...Object.values(b.lines), 1);
+  const names = Object.keys(a.lines);
+  $('chart').innerHTML = '<p>Grey: baseline. Teal: optimized.</p>' + names.map(n =>
+    `<div class="row">${n}<div class="bar before" style="width:${a.lines[n]/max*100}%"></div><div class="bar after" style="width:${b.lines[n]/max*100}%"></div></div>`).join('');
+  $('rows').innerHTML = names.map(n => `<tr><td>${n}</td><td>${usd(a.lines[n])}</td><td>${usd(b.lines[n])}</td></tr>`).join('');
+}
+$('form').addEventListener('input', render);
+$('form').addEventListener('submit', e => e.preventDefault());
+$('form').addEventListener('reset', () => setTimeout(render));
+render();
+</script>
+</body>
+</html>
